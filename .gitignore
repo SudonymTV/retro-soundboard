@@ -14,3 +14,11 @@ ffmpeg/build/
 # local development dependencies (Qt download etc.)
 .deps/
 aqtinstall.log
+
+# local files that must never be published
+.env*
+*.log
+*.bundle
+.vs/
+*.user
+CMakeUserPresets.json

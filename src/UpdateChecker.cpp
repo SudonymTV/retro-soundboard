@@ -25,7 +25,6 @@
 #include "buildinfo.h"
 
 const char* UpdateChecker::kRepo = "SudonymTV/retro-soundboard";
-const char* UpdateChecker::kOldRepo = "SudonymTV/rp-soundboard";
 UpdateChecker* UpdateChecker::s_instance = nullptr;
 
 namespace
@@ -116,10 +115,7 @@ UpdateInfo UpdateChecker::parseRelease(const QByteArray& json)
 	info.pageUrl = o.value("html_url").toString();
 	// only accept downloads from this repository's releases
 	const auto allowed = [](const QString& url) {
-		for (const char* repo : {kRepo, kOldRepo})
-			if (url.startsWith(QString("https://github.com/%1/releases/download/").arg(repo), Qt::CaseInsensitive))
-				return true;
-		return false;
+		return url.startsWith(QString("https://github.com/%1/releases/download/").arg(kRepo), Qt::CaseInsensitive);
 	};
 	for (const QJsonValue& a : o.value("assets").toArray())
 	{
