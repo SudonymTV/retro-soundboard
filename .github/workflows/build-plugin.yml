@@ -47,10 +47,8 @@ jobs:
     # 1. Setup MSVC environment variables (cl.exe, link.exe, etc.)
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Setup MSVC
-      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
-      with:
-        toolset: 14.2
-        arch: x86
+      shell: pwsh
+      run: .github/setup-msvc.ps1 -Arch x86 -Toolset 14.2
     
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Setup MSYS2
@@ -70,7 +68,7 @@ jobs:
     
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Checkout ffmpeg submodule
-      run: git submodule update --init --recursive
+      run: git submodule update --init --recursive --depth 1
     
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Build ffmpeg
@@ -141,10 +139,8 @@ jobs:
     # 1. Setup MSVC environment variables (cl.exe, link.exe, etc.)
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Setup MSVC
-      uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
-      with:
-        toolset: 14.2
-        arch: x64
+      shell: pwsh
+      run: .github/setup-msvc.ps1 -Arch x64 -Toolset 14.2
     
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Setup MSYS2
@@ -163,7 +159,7 @@ jobs:
     
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Checkout ffmpeg submodule
-      run: git submodule update --init --recursive
+      run: git submodule update --init --recursive --depth 1
     
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Build ffmpeg
@@ -246,7 +242,7 @@ jobs:
     - if: ${{ steps.cache-ffmpeg-restore.outputs.cache-hit != 'true' }}
       name: Build ffmpeg
       run: |
-        git submodule update --init --recursive
+        git submodule update --init --recursive --depth 1
         sudo apt-get update
         sudo apt-get install -y nasm
         pushd ffmpeg
