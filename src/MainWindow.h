@@ -201,6 +201,7 @@ class MainWindow : public QWidget
 	ExpandableSection* configsSection;
 	ExpandableSection* audioSection = nullptr;
 	QCheckBox* m_cbSteady = nullptr;
+	QCheckBox* m_cbLevelingOff = nullptr;
 	QCheckBox* m_cbDucking = nullptr;
 	QSlider* m_slDucking = nullptr;
 	QLabel* m_lblDucking = nullptr;

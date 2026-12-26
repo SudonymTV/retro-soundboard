@@ -216,6 +216,12 @@ class ConfigModel
 		return m_steadyLevel;
 	}
 	void setSteadyLevel(bool enabled);
+	/** Switch off "Automatic voice volume leveling" in this TeamSpeak (it turns up the sounds of others) */
+	bool getLevelingOff() const
+	{
+		return m_levelingOff;
+	}
+	void setLevelingOff(bool enabled);
 	/** Spotify is sent to the channel, also after a restart */
 	bool getSpotifyEnabled() const
 	{
@@ -307,6 +313,7 @@ class ConfigModel
 	bool m_normalizeLoudness = true;
 	int m_fadeOutMs = 350;
 	bool m_steadyLevel = true;
+	bool m_levelingOff = true;
 	bool m_spotifyEnabled = false;
 	int m_spotifyVolume = 100;
 };

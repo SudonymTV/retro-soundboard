@@ -99,6 +99,7 @@ void ConfigModel::readConfig(const QString& file)
 	m_normalizeLoudness = settings.value("audio/normalize", true).toBool();
 	m_fadeOutMs = settings.value("audio/fade_out_ms", 350).toInt();
 	m_steadyLevel = settings.value("audio/steady_level", true).toBool();
+	m_levelingOff = settings.value("audio/leveling_off", true).toBool();
 	m_spotifyEnabled = settings.value("audio/spotify", false).toBool();
 	m_spotifyVolume = qBound(0, settings.value("audio/spotify_volume", 100).toInt(), 150);
 
@@ -141,6 +142,7 @@ void ConfigModel::writeConfig(const QString& file)
 	settings.setValue("audio/normalize", m_normalizeLoudness);
 	settings.setValue("audio/fade_out_ms", m_fadeOutMs);
 	settings.setValue("audio/steady_level", m_steadyLevel);
+	settings.setValue("audio/leveling_off", m_levelingOff);
 	settings.setValue("audio/spotify", m_spotifyEnabled);
 	settings.setValue("audio/spotify_volume", m_spotifyVolume);
 
@@ -583,6 +585,14 @@ void ConfigModel::setSpotifyVolume(int percent)
 {
 	m_spotifyVolume = qBound(0, percent, 150);
 	writeConfig();
+}
+
+
+void ConfigModel::setLevelingOff(bool enabled)
+{
+	m_levelingOff = enabled;
+	writeConfig();
+	notify(NOTIFY_SET_AUDIO, 0);
 }
 
 

@@ -9,6 +9,7 @@
 
 #include "common.h"
 
+#include <chrono>
 #include <cstdio>
 #include <stdlib.h>
 #include <string.h>
@@ -75,6 +76,49 @@ std::map<uint64, int> connectionStatusMap;
 typedef std::lock_guard<std::mutex> Lock;
 
 
+// TeamSpeak's "Automatic voice volume leveling" on the listener's side takes music for a voice and keeps turning it up.
+// It is switched off for the running connection only, the saved playback profile is not touched.
+static std::map<uint64, bool> levelingWasOn; // connections where it is switched off now
+static std::map<uint64, std::chrono::steady_clock::time_point> levelingChecked;
+
+static void updateLeveling(uint64 id)
+{
+	if (id == 0 || !configModel)
+		return;
+	levelingChecked[id] = std::chrono::steady_clock::now();
+	const bool off = configModel->getLevelingOff();
+	const bool known = levelingWasOn.count(id) != 0;
+	if (!off && !known)
+		return;
+
+	float before = -1.0f, after = -1.0f;
+	const unsigned int errBefore = ts3Functions.getPlaybackConfigValueAsFloat(id, "agc", &before);
+	if (off && known && errBefore == ERROR_ok && before == 0.0f)
+		return; // still off
+	const bool on = !off && levelingWasOn[id];
+	const unsigned int errSet = ts3Functions.setPlaybackConfigValue(id, "agc", on ? "true" : "false");
+	const unsigned int errAfter = ts3Functions.getPlaybackConfigValueAsFloat(id, "agc", &after);
+	if (!known || !off)
+		logInfo(
+			"Voice leveling %s: before %.1f (error %u), set error %u, after %.1f (error %u)", on ? "on" : "off", before,
+			errBefore, errSet, after, errAfter
+		);
+	if (!off)
+		levelingWasOn.erase(id);
+	else if (!known && errSet == ERROR_ok)
+		levelingWasOn[id] = errBefore == ERROR_ok && before != 0.0f; // unknown: TeamSpeak sets it when connecting
+}
+
+
+void sb_onOtherStartsTalking(uint64 serverConnectionHandlerID)
+{
+	// changing the playback options or device in TeamSpeak switches it on again
+	const auto it = levelingChecked.find(serverConnectionHandlerID);
+	if (it == levelingChecked.end() || std::chrono::steady_clock::now() - it->second > std::chrono::seconds(10))
+		updateLeveling(serverConnectionHandlerID);
+}
+
+
 void ModelObserver_Prog::notify(ConfigModel& model, ConfigModel::notifications_e what, int data)
 {
 	switch (what)
@@ -95,6 +139,9 @@ void ModelObserver_Prog::notify(ConfigModel& model, ConfigModel::notifications_e
 		sampler->setDucking(model.getDuckingEnabled(), model.getDuckingPercent());
 		sampler->setFadeOutMs(model.getFadeOutMs());
 		sampler->setSteadyLevel(model.getSteadyLevel());
+		for (const auto& c : connectionStatusMap)
+			if (c.second == STATUS_CONNECTION_ESTABLISHED)
+				updateLeveling(c.first);
 		if (model.getNormalizeLoudness())
 			LoudnessAnalyzer::instance().requestAll(model.allFileNames().values());
 		break;
@@ -334,6 +381,10 @@ void sb_kill()
 
 	if (tsMgr)
 		tsMgr->restoreAudioProcessing(); // don't leave TeamSpeak's gain control switched off
+	for (const auto& c : levelingWasOn)
+		if (c.second)
+			ts3Functions.setPlaybackConfigValue(c.first, "agc", "true");
+	levelingWasOn.clear();
 
 	sampler->shutdown();
 	delete sampler;
@@ -456,6 +507,13 @@ void sb_onConnectStatusChange(uint64 serverConnectionHandlerID, int newStatus, u
 		connectionStatusMap.erase(serverConnectionHandlerID);
 	else
 		connectionStatusMap[serverConnectionHandlerID] = newStatus;
+	if (newStatus == STATUS_CONNECTION_ESTABLISHED)
+		updateLeveling(serverConnectionHandlerID);
+	else if (newStatus == STATUS_DISCONNECTED)
+	{
+		levelingWasOn.erase(serverConnectionHandlerID);
+		levelingChecked.erase(serverConnectionHandlerID);
+	}
 
 	if (serverConnectionHandlerID == activeServerId)
 	{

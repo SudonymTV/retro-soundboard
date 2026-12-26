@@ -42,6 +42,7 @@ void sb_getInternalConfigHotkeyName(int configId, char* buf);
 void sb_onHotkeyRecordedEvent(const char* keyword, const char* key);
 void sb_onStopTalking();
 void sb_onSelfTalkStatus(uint64 serverConnectionHandlerID, bool sending);
+void sb_onOtherStartsTalking(uint64 serverConnectionHandlerID);
 void sb_onHotkeyPressed(const char* keyword);
 void sb_openYouTube();
 void sb_openHotkeys();

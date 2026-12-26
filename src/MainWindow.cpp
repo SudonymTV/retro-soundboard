@@ -1486,6 +1486,13 @@ void MainWindow::buildAudioSection()
 		"With this on, all sounds are sent at one constant level that fits your voice, so there is nothing to even out.\n"
 		"The \"others\" volume slider then sets the sound relative to your voice.")
 	);
+	m_cbLevelingOff = new QCheckBox(L("Sounds of others don't get louder for me"));
+	m_cbLevelingOff->setToolTip(
+		L("Your TeamSpeak turns up everyone who is quiet, also the sounds and music of others. They get louder and louder.\n"
+		"With this on, Retro Soundboard switches that off for you. Quiet voices are not turned up either then:\n"
+		"right-click a person to change their volume.\n"
+		"Your TeamSpeak settings stay as they are. Switched off here, it may only come back after reconnecting.")
+	);
 	m_cbDucking = new QCheckBox(L("Quieter while I talk"));
 	m_cbDucking->setToolTip(L("The sound is turned down while you speak and comes back when you stop"));
 	m_slDucking = new QSlider(Qt::Horizontal);
@@ -1515,9 +1522,11 @@ void MainWindow::buildAudioSection()
 	l->addLayout(duckLine, 1, 0);
 	l->addWidget(m_cbNormalize, 0, 1);
 	l->addWidget(m_cbFadeOut, 1, 1);
+	l->addWidget(m_cbLevelingOff, 2, 0, 1, 2);
 	l->setColumnStretch(2, 1);
 
 	connect(m_cbSteady, &QCheckBox::toggled, this, [this](bool on) { m_model->setSteadyLevel(on); });
+	connect(m_cbLevelingOff, &QCheckBox::toggled, this, [this](bool on) { m_model->setLevelingOff(on); });
 	connect(m_cbDucking, &QCheckBox::toggled, this, [this](bool on) { m_model->setDuckingEnabled(on); });
 	connect(m_slDucking, &QSlider::valueChanged, this, [this](int v) {
 		m_lblDucking->setText(QString("-%1%").arg(v));
@@ -1539,7 +1548,8 @@ void MainWindow::updateAudioControls()
 {
 	if (!m_cbSteady)
 		return;
-	QSignalBlocker b1(m_cbSteady), b2(m_cbDucking), b3(m_slDucking), b4(m_cbNormalize), b5(m_cbFadeOut);
+	QSignalBlocker b1(m_cbSteady), b2(m_cbDucking), b3(m_slDucking), b4(m_cbNormalize), b5(m_cbFadeOut), b6(m_cbLevelingOff);
+	m_cbLevelingOff->setChecked(m_model->getLevelingOff());
 	m_cbSteady->setChecked(m_model->getSteadyLevel());
 	m_cbDucking->setChecked(m_model->getDuckingEnabled());
 	m_slDucking->setValue(100 - m_model->getDuckingPercent());
