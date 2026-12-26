@@ -318,7 +318,7 @@ void Sampler::setVoiceLevel(float db)
 }
 
 
-int Sampler::fetchInputSamples(short* samples, int count, int channels, bool* finished)
+int Sampler::fetchInputSamples(short* samples, int count, int channels, bool sending, bool* finished)
 {
 	std::lock_guard<std::mutex> Lock(m_mutex);
 
@@ -380,6 +380,23 @@ int Sampler::fetchInputSamples(short* samples, int count, int channels, bool* fi
 			written = count;
 	}
 	m_levelTap.write(samples, count, channels);
+
+	// after the level meter, it is not part of the sound
+	if (m_pilotRequested.exchange(false) || m_state == ePLAYING || m_live.active())
+	{
+		if (m_pilotSamples <= 0)
+			logInfo("Level: pilot tone on");
+		m_pilotSamples = int64_t(kSampleRate) * 60 * 30;
+	}
+	if (m_pilotSamples > 0)
+	{
+		m_pilotSamples -= count;
+		if (m_levelEnabled && (sending || written > 0))
+		{
+			m_pilot.mix(samples, count, channels);
+			written = count;
+		}
+	}
 
 	if (m_state == ePLAYING && m_inputFile && m_inputFile->done())
 	{

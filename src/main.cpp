@@ -126,7 +126,8 @@ void sb_handleCaptureData(uint64 serverConnectionHandlerID, short* samples, int 
 	if (serverConnectionHandlerID != activeServerId)
 		return; // Ignore other servers
 
-	int written = sampler->fetchInputSamples(samples, sampleCount, channels, nullptr);
+	const bool sending = (*edited & 0x2) != 0;
+	int written = sampler->fetchInputSamples(samples, sampleCount, channels, sending, nullptr);
 	if (written > 0)
 		*edited |= 0x1;
 }
@@ -380,6 +381,7 @@ void sb_openDialog()
 	if (!configDialog)
 		configDialog = new MainWindow(configModel);
 	configDialog->showNormal();
+	sampler->prepareListeners();
 	configDialog->raise();
 	configDialog->activateWindow();
 

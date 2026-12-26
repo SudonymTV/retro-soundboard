@@ -13,6 +13,7 @@
 
 #include "LevelTap.h"
 #include "LiveMixer.h"
+#include "PilotTone.h"
 #include "SampleBuffer.h"
 #include "SampleProducerThread.h"
 #include "SoundInfo.h"
@@ -49,7 +50,8 @@ class Sampler : public QObject
 	~Sampler();
 	void init();
 	void shutdown();
-	int fetchInputSamples(short* samples, int count, int channels, bool* finished);
+	/** sending: TeamSpeak sends this block to the others anyway (the user talks) */
+	int fetchInputSamples(short* samples, int count, int channels, bool sending, bool* finished);
 	int fetchOutputSamples(
 		short* samples, int count, int channels, const unsigned int* channelSpeakerArray, unsigned int* channelFillMask
 	);
@@ -109,6 +111,12 @@ class Sampler : public QObject
 	void setSteadyLevel(bool enabled)
 	{
 		m_levelEnabled = enabled;
+	}
+
+	/** The soundboard is about to be used: the pilot tone has to run some seconds before the first sound */
+	void prepareListeners()
+	{
+		m_pilotRequested = true;
 	}
 
 	/** Fade out length when stopping, 0 = cut */
@@ -267,6 +275,9 @@ class Sampler : public QObject
 
 	LiveMixer m_live;
 	LevelTap m_levelTap;
+	PilotTone m_pilot;
+	std::atomic<bool> m_pilotRequested{false};
+	int64_t m_pilotSamples = 0; // how long it stays on after the last use
 	std::atomic<bool> m_transmitting{false};
 	float m_micDb = -120.0f; // level of the last microphone block
 	float m_liveDuck = 1.0f;

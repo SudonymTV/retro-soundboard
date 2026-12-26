@@ -140,7 +140,8 @@ Im Bereich **Audio** im Soundboard-Fenster:
 
 - **Gleichmäßige Lautstärke für Zuhörer** (von Anfang an aktiv): Seit TeamSpeak 3.5.1 gleicht das TeamSpeak der Zuhörer
   jede Stimme automatisch an. Ein leiser Sound wird dort immer lauter, und deine nächsten Worte kommen viel zu laut an.
-  Retro Soundboard sendet deshalb alles mit einem festen Pegel, der einmal an deine Stimme angepasst wird.
+  Retro Soundboard sendet deshalb alles mit einem festen Pegel, der einmal an deine Stimme angepasst wird, und dazu einen
+  sehr leisen, tiefen Ton, der die Automatik der Zuhörer vom Hochregeln abhält.
 - **Leiser, während ich rede**: Sounds werden leiser, während du sprichst, und kommen sanft zurück
 - **Lautstärke der Sounds angleichen**: leise und laute Dateien klingen auch für dich ähnlich laut
 - **Beim Stoppen ausblenden**: zweimal Stopp drücken beendet sofort

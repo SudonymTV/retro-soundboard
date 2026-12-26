@@ -139,7 +139,8 @@ In the **Audio** section of the soundboard window:
 
 - **Steady volume for listeners** (on by default): since TeamSpeak 3.5.1 the listeners' TeamSpeak evens out every voice
   automatically. A quiet sound gets louder and louder there, and your next words come through far too loud. That is why
-  Retro Soundboard sends everything at one constant level that is matched to your voice once.
+  Retro Soundboard sends everything at one constant level that is matched to your voice once, plus a very quiet low tone
+  that keeps the listeners' TeamSpeak from turning it up.
 - **Quieter while I talk**: sounds get quieter while you speak and come back smoothly
 - **Even out loudness of sounds**: quiet and loud files play at a similar level for you, too
 - **Fade out when stopping**: press stop twice to cut right away

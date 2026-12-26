@@ -1,6 +1,8 @@
 # Changelog
 
 ## v2.7.1
+- Sounds no longer get louder and louder for the others while nobody talks: a very quiet low tone is sent along, it keeps
+  the listeners' TeamSpeak from turning them up. It belongs to *Steady volume for listeners*
 - Fixed: the *others* volume slider hardly made sounds quieter (8 dB at most), now it goes all the way down to silence
 - Fixed: very loud songs stayed too loud for the others when your own voice is quiet
 - Author, description and website in the plugin installer are up to date
