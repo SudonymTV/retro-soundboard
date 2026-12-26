@@ -344,14 +344,20 @@ int Sampler::fetchInputSamples(short* samples, int count, int channels, bool* fi
 	if (steady)
 	{
 		updateLevel(count, channels == 1);
+		const float sliderTarget = m_remoteSliderTarget;
 		if (m_playedSamples == 0)
+		{
 			m_levelDbLast = m_levelDb; // new sound: right from the first sample
-		const float slider = std::pow(10.0f, float(m_remoteSliderOffsetDb) / 20.0f);
-		levelFrom = slider * std::pow(10.0f, m_levelDbLast / 20.0f);
-		levelTo = slider * std::pow(10.0f, m_levelDb / 20.0f);
+			m_remoteSlider = sliderTarget;
+		}
+		// applied after the level control, so that can't even it out
+		const float sliderFrom = m_remoteSlider;
+		m_remoteSlider += (sliderTarget - m_remoteSlider) * (1.0f - std::exp(-float(count) / kSampleRate / 0.04f));
+		if (std::fabs(sliderTarget - m_remoteSlider) < 0.0005f)
+			m_remoteSlider = sliderTarget; // really silent at 0
+		levelFrom = sliderFrom * std::pow(10.0f, m_levelDbLast / 20.0f);
+		levelTo = m_remoteSlider * std::pow(10.0f, m_levelDb / 20.0f);
 		m_levelDbLast = m_levelDb;
-		if (m_globalDbSettingRemote <= -27.9) // "others" slider at 0: nobody else hears it
-			levelFrom = levelTo = 0.0f;
 	}
 
 	int written = fetchSamples(
@@ -885,7 +891,9 @@ void Sampler::setVolumeRemote(int vol)
 	double v = (double)vol / 100.0;
 	double db = pow(1.0 - v, VOLUMESCALER_EXPONENT) * VOLUMESCALER_DB_MIN;
 	m_globalDbSettingRemote = db;
-	m_remoteSliderOffsetDb = -8.0 * (1.0 - v); // steady level: 100% = about voice level, 0% = muted
+	// steady level: 100% = about voice level, 0% = muted. Squared like the Spotify slider, so that half the way sounds
+	// about half as loud
+	m_remoteSliderTarget = float(v * v);
 	setVolumeDb(m_globalDbSettingRemote + m_soundDbSetting);
 }
 

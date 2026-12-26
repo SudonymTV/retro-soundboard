@@ -67,6 +67,6 @@ class LiveMixer
 	std::atomic<bool> m_mono{true}; // how TeamSpeak wants it
 	float m_levelDbLast = 0.0f;
 	// Spotify's volume slider and multi channel devices can make the recording very quiet, hence the large range
-	SteadyLevel m_steady{-20.0f, 65.0f, -95.0f};
+	SteadyLevel m_steady{-40.0f, 65.0f, -95.0f};
 	PeakMeter m_peak;
 };

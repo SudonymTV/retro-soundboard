@@ -249,7 +249,7 @@ class Sampler : public QObject
 
 	// steady level for listeners
 	std::atomic<bool> m_levelEnabled{true};
-	SteadyLevel m_steady{-20.0f, 24.0f, -65.0f};
+	SteadyLevel m_steady{-40.0f, 24.0f, -65.0f};
 	int m_measuredAhead = 0; // frames in the capture buffer that are measured already
 	float m_levelDb = 0.0f; // correction applied to the sound sent to the channel
 	float m_levelDbLast = 0.0f;
@@ -262,7 +262,8 @@ class Sampler : public QObject
 	std::atomic<bool> m_sendDbChanged{false};
 	bool m_liveWasActive = false;
 	int m_levelLogTicks = 0;
-	double m_remoteSliderOffsetDb = 0.0; // slider position when steady level is on
+	std::atomic<float> m_remoteSliderTarget{1.0f}; // "others" slider as a factor when steady level is on
+	float m_remoteSlider = 1.0f; // follows the target smoothly
 
 	LiveMixer m_live;
 	LevelTap m_levelTap;

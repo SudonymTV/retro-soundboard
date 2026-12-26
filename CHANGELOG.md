@@ -1,6 +1,8 @@
 # Changelog
 
 ## v2.7.1
+- Fixed: the *others* volume slider hardly made sounds quieter (8 dB at most), now it goes all the way down to silence
+- Fixed: very loud songs stayed too loud for the others when your own voice is quiet
 - Author, description and website in the plugin installer are up to date
 
 ## v2.7.0
