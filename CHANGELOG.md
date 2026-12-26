@@ -1,5 +1,8 @@
 # Changelog
 
+## v2.7.1
+- Author, description and website in the plugin installer are up to date
+
 ## v2.7.0
 - All sounds and Spotify are sent at one constant level. It is matched to your voice once and remembered, talking loudly
   before a sound no longer changes it
