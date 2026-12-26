@@ -112,7 +112,10 @@ void SpotifyStream::poll()
 			setStatus(Status::Waiting, QString());
 	}
 	if (sending && m_ticks % 50 == 0)
-		logInfo("Spotify: sending, correction %.1f dB", double(m_sampler->live().levelDb()));
+		logInfo(
+			"Spotify: sending, correction %.1f dB, ducking %.2f", double(m_sampler->live().levelDb()),
+			double(m_sampler->duckGain())
+		);
 }
 
 

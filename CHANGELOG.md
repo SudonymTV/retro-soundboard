@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.7.0
+- All sounds and Spotify are sent at one constant level. It is matched to your voice once and remembered, talking loudly
+  before a sound no longer changes it
+- Quiet parts of a song are evened out faster than the listeners' TeamSpeak can turn them up, loud parts are turned down
+  before they are heard
+- Loudness is measured the way the ear hears it, and exactly for what is sent (mono)
+- Quieter while I talk: stronger by default (-82 % instead of -65 %, own settings are kept), also works in loud rooms
+
 ## v2.6.1
 - The project moved to `SudonymTV/retro-soundboard`, the updater knows the new address
 

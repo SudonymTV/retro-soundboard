@@ -241,17 +241,31 @@ void Sampler::detectVoice(const short* samples, int count, int channels)
 	else
 		m_noiseFloorDb += std::min(db - m_noiseFloorDb, 1.0f * blockSec);
 
-	const float threshold = std::max(m_noiseFloorDb + 14.0f, -50.0f);
+	// "min": with a loud room or music from speakers the voice would never be recognized otherwise
+	const float threshold = std::max(std::min(m_noiseFloorDb + 14.0f, m_speechDb - 9.0f), -50.0f);
 	if (db > threshold)
 		m_duckHoldSamples = int(0.45f * kSampleRate); // keep ducked between words
 	else
 		m_duckHoldSamples = std::max(0, m_duckHoldSamples - count);
 
-	// learn how loud the user's voice is: the sound is sent at about that level (steady level)
-	if (db > threshold + 4.0f)
+	double loudness = 0.0;
+	for (int i = 0; i < count; i++)
 	{
-		m_speechDb += (db - m_speechDb) * (1.0f - std::exp(-blockSec / 3.0f));
+		const double v = m_micFilter.process(double(samples[i * channels]) / 32768.0);
+		loudness += v * v;
+	}
+	// Learn how loud the user's voice is, averaged over a long time. While something plays, quiet sounds in the
+	// microphone can be the music from the speakers.
+	const float voiceDb = float(SteadyLevel::toDb(loudness / count));
+	const bool playing = m_state == ePLAYING || m_live.active();
+	if (db > threshold + 4.0f && (!playing || voiceDb > m_speechDb - 8.0f))
+	{
+		const double memory = m_sendDbKnown ? 90.0 : std::max(blockSec, float(m_speechSeconds));
+		double power = std::pow(10.0, m_speechDb / 10.0); // average of the power: loud syllables decide the loudness
+		power += (std::pow(10.0, voiceDb / 10.0) - power) * std::min(1.0, double(blockSec) / memory);
+		m_speechDb = float(SteadyLevel::toDb(power));
 		m_speechDb = std::max(-38.0f, std::min(-12.0f, m_speechDb));
+		m_speechSeconds += blockSec;
 	}
 
 	float target = (m_duckEnabled && m_duckHoldSamples > 0) ? m_duckTo.load() : 1.0f;
@@ -262,51 +276,45 @@ void Sampler::detectVoice(const short* samples, int count, int channels)
 }
 
 
-void Sampler::updateLevel(int count)
+void Sampler::updateLevel(int count, bool mono)
 {
-	// how loud is the sound we are about to send (with the button's own volume)?
-	double ms = 0.0;
-	int n;
+	// Measure a little more than what is sent now: loud parts are turned down before they are heard
+	const int kAhead = kSampleRate / 20;
+	SampleBuffer::Lock sbl(m_sbCapture.getMutex());
+	const int avail = m_sbCapture.avail();
+	const int until = std::min(avail, count + kAhead);
+	if (until > m_measuredAhead)
 	{
-		SampleBuffer::Lock sbl(m_sbCapture.getMutex());
-		n = std::min(count, m_sbCapture.avail());
-		const short* in = m_sbCapture.getBufferData();
-		for (int i = 0; i < n * 2; i++)
-			ms += double(in[i]) * double(in[i]);
-		if (n > 0)
-			ms /= double(n * 2) * 32768.0 * 32768.0;
+		const int frames = until - m_measuredAhead;
+		const double loudness =
+			m_steady.measure(m_sbCapture.getBufferData() + size_t(m_measuredAhead) * 2, frames, 1.0 / 32768.0, mono);
+		m_levelDb = m_steady.update(loudness, frames, m_sendDb);
+		m_measuredAhead = until;
 	}
-	if (n <= 0)
+	m_measuredAhead = std::max(0, m_measuredAhead - std::min(count, avail)); // this much is taken out now
+}
+
+
+void Sampler::lockLevel()
+{
+	// One level for everything: a loud word before a sound must not make the sound louder. Only a voice that is
+	// really different (other microphone, other settings) changes it.
+	if (m_speechSeconds < 5.0)
 		return;
-	ms *= double(m_volumeFactor) * double(m_volumeFactor);
+	if (m_sendDbKnown && std::fabs(m_speechDb - m_sendDb) < 4.0f)
+		return;
+	m_sendDb = m_speechDb;
+	m_sendDbKnown = true;
+	m_sendDbChanged = true;
+}
 
-	const float blockSec = float(n) / float(kSampleRate);
-	if (m_musicMs < 0.0)
-	{
-		// New sound. Its target stays fixed: following the voice made the sound louder after every loud word.
-		m_musicMs = ms;
-		m_musicSum = m_musicSumSamples = 0.0;
-		m_targetSpeechDb = m_speechDb;
-	}
-	else
-		m_musicMs += (ms - m_musicMs) * (1.0 - std::exp(-blockSec / 1.5));
-	m_levelWarmup += n;
 
-	if (10.0 * std::log10(std::max(m_musicMs, 1e-12)) < -55.0)
-		return; // silence: keep the gain, don't pump it up
-
-	// Loud parts are turned down right away, but quieter parts don't turn the sound up beyond what fits its average.
-	// Otherwise the next loud part would come in too loud.
-	m_musicSum += ms * n;
-	m_musicSumSamples += n;
-	const double loudness = std::max(m_musicMs, m_musicSum / m_musicSumSamples);
-	const float musicDb = float(10.0 * std::log10(std::max(loudness, 1e-12)));
-
-	// a bit below the voice (the slider can lower it further); listener-side leveling then has nothing to fix
-	const float target = m_targetSpeechDb - 1.0f + float(m_remoteSliderOffsetDb);
-	const float desired = std::max(-15.0f, std::min(18.0f, target - musicDb));
-	const float tau = m_levelWarmup < kSampleRate ? 0.25f : (desired < m_levelDb ? 0.5f : 2.5f);
-	m_levelDb += (desired - m_levelDb) * (1.0f - std::exp(-blockSec / tau));
+void Sampler::setVoiceLevel(float db)
+{
+	std::lock_guard<std::mutex> Lock(m_mutex);
+	m_speechDb = std::max(-38.0f, std::min(-12.0f, db));
+	m_sendDb = m_speechDb;
+	m_sendDbKnown = true;
 }
 
 
@@ -315,8 +323,8 @@ int Sampler::fetchInputSamples(short* samples, int count, int channels, bool* fi
 	std::lock_guard<std::mutex> Lock(m_mutex);
 
 	const bool steady = m_levelEnabled && m_state == ePLAYING;
-	// steady level ignores the global "others" slider, it sets the level relative to the voice instead
-	setVolumeDb(steady ? m_soundDbSetting : m_globalDbSettingRemote + m_soundDbSetting);
+	// steady level: one level for all sounds, the "others" slider sets it relative to the voice
+	setVolumeDb(steady ? 0.0 : m_globalDbSettingRemote + m_soundDbSetting);
 
 	const float duckFrom = m_duckGain;
 	// also without a sound: the voice level has to be known before the first sound starts
@@ -324,14 +332,23 @@ int Sampler::fetchInputSamples(short* samples, int count, int channels, bool* fi
 		detectVoice(samples, count, channels); // measure the voice before the sound gets mixed in
 	else if (m_duckGain < 1.0f)
 		m_duckGain = std::min(1.0f, m_duckGain + float(count) / float(kSampleRate) * 2.0f);
+	if (m_live.active() != m_liveWasActive)
+	{
+		m_liveWasActive = m_live.active();
+		if (m_liveWasActive && m_state != ePLAYING)
+			lockLevel();
+	}
 	m_live.gateMic(samples, count, channels, m_micDb, m_noiseFloorDb, m_speechDb, m_muteMyself);
 
 	float levelFrom = 1.0f, levelTo = 1.0f;
 	if (steady)
 	{
-		updateLevel(count);
-		levelFrom = std::pow(10.0f, m_levelDbLast / 20.0f);
-		levelTo = std::pow(10.0f, m_levelDb / 20.0f);
+		updateLevel(count, channels == 1);
+		if (m_playedSamples == 0)
+			m_levelDbLast = m_levelDb; // new sound: right from the first sample
+		const float slider = std::pow(10.0f, float(m_remoteSliderOffsetDb) / 20.0f);
+		levelFrom = slider * std::pow(10.0f, m_levelDbLast / 20.0f);
+		levelTo = slider * std::pow(10.0f, m_levelDb / 20.0f);
 		m_levelDbLast = m_levelDb;
 		if (m_globalDbSettingRemote <= -27.9) // "others" slider at 0: nobody else hears it
 			levelFrom = levelTo = 0.0f;
@@ -342,15 +359,18 @@ int Sampler::fetchInputSamples(short* samples, int count, int channels, bool* fi
 		channels, true, 0, 1, m_muteMyself, m_muteMyself
 	);
 
-	if (m_live.active())
+	if (!m_live.active())
+		m_live.mix(nullptr, 0, channels, m_sendDb, 1.0f, 1.0f); // only tells the level
+	else
 	{
 		// the music makes room for the voice and for sounds that are played on top
 		const float liveDuckFrom = m_liveDuck;
-		const float liveDuckTarget = std::min(m_duckGain.load(), m_state == ePLAYING ? 0.35f : 1.0f);
+		const float voiceDuck = m_muteMyself ? 1.0f : m_duckGain.load(); // nobody hears the voice then
+		const float liveDuckTarget = std::min(voiceDuck, m_state == ePLAYING ? 0.35f : 1.0f);
 		const float tau = liveDuckTarget < m_liveDuck ? 0.06f : 0.6f;
 		m_liveDuck += (liveDuckTarget - m_liveDuck) * (1.0f - std::exp(-float(count) / float(kSampleRate) / tau));
 		// has its own volume slider, the one for sounds doesn't apply
-		if (m_live.mix(samples, count, channels, m_speechDb, liveDuckFrom, m_liveDuck))
+		if (m_live.mix(samples, count, channels, m_sendDb, liveDuckFrom, m_liveDuck))
 			written = count;
 	}
 	m_levelTap.write(samples, count, channels);
@@ -543,8 +563,10 @@ bool Sampler::playSoundInternal(const SoundInfo& sound, bool preview, double ext
 		m_totalSamples = totalSamplesOf(file, sound);
 		m_playedSamples = 0;
 		m_loopRounds = 0;
-		m_musicMs = -1.0;
-		m_levelWarmup = 0;
+		m_steady.reset();
+		m_measuredAhead = 0;
+		if (!preview && !m_live.active())
+			lockLevel();
 		m_loop = !preview && sound.loop;
 		loopChangedTo = m_loop;
 
@@ -584,6 +606,9 @@ bool Sampler::playSoundInternal(const SoundInfo& sound, bool preview, double ext
 
 void Sampler::maintain()
 {
+	if (m_sendDbChanged.exchange(false))
+		emit voiceLevelChanged(m_sendDb);
+
 	// end of a fade out
 	if (m_fadingOut)
 	{
@@ -604,11 +629,11 @@ void Sampler::maintain()
 	{
 		m_levelLogTicks = 0;
 		std::lock_guard<std::mutex> Lock(m_mutex);
-		const double soundDb = 10.0 * std::log10(std::max(m_musicMs, 1e-12));
 		logInfo(
-			"Level: sound %.1f dB, correction %.1f dB, sent %.1f dB, voice %.1f dB, ducking %.2f, steady %i", soundDb,
-			double(m_levelDb), soundDb + double(m_levelDb), double(m_targetSpeechDb), double(m_duckGain.load()),
-			int(m_levelEnabled)
+			"Level: sound %.1f dB, correction %.1f dB, sent %.1f dB, target %.1f dB, voice %.1f dB, mic noise %.1f dB, "
+			"ducking %.2f, steady %i",
+			m_steady.loudnessDb(), double(m_levelDb), m_steady.loudnessDb() + double(m_levelDb), double(m_sendDb.load()),
+			double(m_speechDb), double(m_noiseFloorDb), double(m_duckGain.load()), int(m_levelEnabled)
 		);
 	}
 
@@ -678,8 +703,6 @@ void Sampler::maintain()
 			m_currentExtraDb = nextDb;
 			m_soundDbSetting = (double)next.volume + nextDb * 0.5;
 			m_loop = next.loop;
-			m_musicMs = -1.0;
-			m_levelWarmup = 0;
 		}
 	}
 
@@ -819,6 +842,7 @@ bool Sampler::seek(double seconds)
 		m_sbCapture.consume(nullptr, m_sbCapture.avail());
 		m_sbPlayback.consume(nullptr, m_sbPlayback.avail());
 	}
+	m_measuredAhead = 0;
 	m_playedSamples = int64_t(seconds * kSampleRate);
 	m_envCapture.set(0.0f, 1.0f, ANTI_CLICK_SAMPLES);
 	m_envPlayback.set(0.0f, 1.0f, ANTI_CLICK_SAMPLES);

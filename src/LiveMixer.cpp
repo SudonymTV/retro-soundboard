@@ -30,6 +30,8 @@ LiveMixer::LiveMixer() :
 void LiveMixer::push(const float* samples, int frames)
 {
 	std::lock_guard<std::mutex> lock(m_mutex);
+	// Measured here and not when sending: the music waits 80 ms in the buffer, so loud parts are known in time
+	m_levelDb = m_steady.update(m_steady.measure(samples, frames, 1.0, m_mono), frames, m_targetDb);
 	if (frames > kCapacity)
 	{
 		samples += size_t(frames - kCapacity) * 2;
@@ -71,7 +73,8 @@ void LiveMixer::gateMic(
 		m_gateHold = 0;
 		return;
 	}
-	if (micDb > std::max(noiseFloorDb + 14.0f, std::max(-50.0f, speechDb - 18.0f)))
+	// "min": in a loud room the noise floor must not end up above the voice
+	if (micDb > std::max(std::min(noiseFloorDb + 14.0f, speechDb - 9.0f), std::max(-50.0f, speechDb - 18.0f)))
 		m_gateHold = kSampleRate * 6 / 10; // stay open between words
 	else
 		m_gateHold = std::max(0, m_gateHold - count);
@@ -95,39 +98,16 @@ void LiveMixer::setVolume(int percent)
 }
 
 
-void LiveMixer::updateLevel(double meanSquare, int count)
+bool LiveMixer::mix(short* samples, int count, int channels, float targetDb, float duckFrom, float duckTo)
 {
-	const double seconds = double(count) / kSampleRate;
-	if (m_shortMs < 0.0)
-		m_shortMs = meanSquare;
-	else
-		m_shortMs += (meanSquare - m_shortMs) * (1.0 - std::exp(-seconds / 1.5));
-	if (m_shortMs < 1e-11)
-		return; // silence between songs: keep the gain
-
-	// The average forgets slowly, so moving Spotify's own volume slider is evened out after a while.
-	// Loud parts count right away, quiet parts of a song don't pull the level up (see Sampler::updateLevel).
-	m_heardSamples += count;
-	const double memory = std::min(30.0, m_heardSamples / kSampleRate);
-	m_longMs += (meanSquare - m_longMs) * std::min(1.0, seconds / std::max(seconds, memory));
-	const float musicDb = float(10.0 * std::log10(std::max(std::max(m_shortMs, m_longMs), 1e-12)));
-
-	// Spotify's volume slider and multi channel devices can make the recording very quiet, hence the large range
-	const float desired = std::max(-20.0f, std::min(65.0f, m_speechDb - 1.0f - musicDb));
-	const float level = m_levelDb;
-	const float tau = m_heardSamples < kSampleRate ? 0.1f : (desired < level ? 0.3f : 2.5f);
-	m_levelDb = level + (desired - level) * (1.0f - float(std::exp(-seconds / tau)));
-}
-
-
-bool LiveMixer::mix(short* samples, int count, int channels, float speechDb, float duckFrom, float duckTo)
-{
+	m_targetDb = targetDb;
+	m_mono = channels == 1;
 	if (!m_active || count <= 0)
 		return false;
 	if (m_starting.exchange(false))
 	{
-		m_speechDb = speechDb;
 		m_fade = 0.0f;
+		m_levelDbLast = m_levelDb;
 	}
 
 	m_block.assign(size_t(count) * 2, 0.0f);
@@ -163,14 +143,10 @@ bool LiveMixer::mix(short* samples, int count, int channels, float speechDb, flo
 		}
 	}
 
-	double meanSquare = 0.0;
-	for (float v : m_block)
-		meanSquare += double(v) * v;
-	meanSquare /= double(m_block.size());
-
-	const float levelFrom = std::pow(10.0f, m_levelDb / 20.0f);
-	updateLevel(meanSquare, count);
-	const float levelTo = std::pow(10.0f, m_levelDb / 20.0f);
+	const float levelNow = m_levelDb;
+	const float levelFrom = std::pow(10.0f, m_levelDbLast / 20.0f);
+	const float levelTo = std::pow(10.0f, levelNow / 20.0f);
+	m_levelDbLast = levelNow;
 
 	const float volumeFrom = m_volume;
 	m_volume += (m_volumeTarget - m_volume) * (1.0f - std::exp(-float(count) / kSampleRate / 0.04f));

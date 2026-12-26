@@ -91,7 +91,11 @@ void ConfigModel::readConfig(const QString& file)
 	m_ytSearchResults = settings.value("youtube/search_results", 20).toInt();
 	m_ytRecent = settings.value("youtube/recent", QByteArray()).toByteArray();
 	m_duckingEnabled = settings.value("audio/ducking", true).toBool();
+	// 35 was the default before v2.7 and too weak for music, own values are kept
 	m_duckingPercent = settings.value("audio/ducking_percent", 35).toInt();
+	if (!settings.contains("audio/ducking_version") && m_duckingPercent == 35)
+		m_duckingPercent = 18;
+	m_voiceLevel = settings.value("audio/voice_level", 0.0).toDouble();
 	m_normalizeLoudness = settings.value("audio/normalize", true).toBool();
 	m_fadeOutMs = settings.value("audio/fade_out_ms", 350).toInt();
 	m_steadyLevel = settings.value("audio/steady_level", true).toBool();
@@ -132,6 +136,8 @@ void ConfigModel::writeConfig(const QString& file)
 	settings.setValue("youtube/recent", m_ytRecent);
 	settings.setValue("audio/ducking", m_duckingEnabled);
 	settings.setValue("audio/ducking_percent", m_duckingPercent);
+	settings.setValue("audio/ducking_version", 2);
+	settings.setValue("audio/voice_level", m_voiceLevel);
 	settings.setValue("audio/normalize", m_normalizeLoudness);
 	settings.setValue("audio/fade_out_ms", m_fadeOutMs);
 	settings.setValue("audio/steady_level", m_steadyLevel);
@@ -528,6 +534,13 @@ void ConfigModel::setDuckingPercent(int percent)
 	m_duckingPercent = std::max(0, std::min(100, percent));
 	writeConfig();
 	notify(NOTIFY_SET_AUDIO, 0);
+}
+
+
+void ConfigModel::setVoiceLevel(double db)
+{
+	m_voiceLevel = db;
+	writeConfig();
 }
 
 

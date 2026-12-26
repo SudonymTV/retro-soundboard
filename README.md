@@ -80,7 +80,7 @@ dabei, eigene kannst du hinzufügen oder direkt von YouTube abspielen.
 </p>
 
 ### 🔊 Lautstärke, die passt
-- **Gleichmäßig:** Sounds werden bei den Zuhörern nicht mehr von selbst immer lauter
+- **Ein fester Pegel:** alle Sounds und Spotify kommen gleich laut an und werden nicht von selbst immer lauter
 - **Leiser, während ich rede:** Sounds machen Platz für deine Stimme
 - **Angleichen:** leise und laute Dateien klingen ähnlich laut
 - **Ausblenden** beim Stoppen, statt hart abzuschneiden
@@ -140,9 +140,9 @@ Im Bereich **Audio** im Soundboard-Fenster:
 
 - **Gleichmäßige Lautstärke für Zuhörer** (von Anfang an aktiv): Seit TeamSpeak 3.5.1 gleicht das TeamSpeak der Zuhörer
   jede Stimme automatisch an. Ein leiser Sound wird dort immer lauter, und deine nächsten Worte kommen viel zu laut an.
-  Retro Soundboard sendet Sounds deshalb etwa so laut wie deine Stimme.
+  Retro Soundboard sendet deshalb alles mit einem festen Pegel, der einmal an deine Stimme angepasst wird.
 - **Leiser, während ich rede**: Sounds werden leiser, während du sprichst, und kommen sanft zurück
-- **Lautstärke der Sounds angleichen**: leise und laute Dateien klingen ähnlich laut
+- **Lautstärke der Sounds angleichen**: leise und laute Dateien klingen auch für dich ähnlich laut
 - **Beim Stoppen ausblenden**: zweimal Stopp drücken beendet sofort
 
 Die **Pegelanzeige** ist grau, solange TeamSpeak nichts sendet.

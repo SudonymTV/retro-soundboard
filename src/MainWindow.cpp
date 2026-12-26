@@ -1483,7 +1483,7 @@ void MainWindow::buildAudioSection()
 	m_cbSteady->setToolTip(
 		L("Since TeamSpeak 3.5 the listeners' TeamSpeak evens out every voice automatically.\n"
 		"A quiet sound gets louder and louder for them, and your next words come out far too loud.\n"
-		"With this on, the sound is sent at about the level of your voice, so there is nothing to even out.\n"
+		"With this on, all sounds are sent at one constant level that fits your voice, so there is nothing to even out.\n"
 		"The \"others\" volume slider then sets the sound relative to your voice.")
 	);
 	m_cbDucking = new QCheckBox(L("Quieter while I talk"));
@@ -1499,7 +1499,7 @@ void MainWindow::buildAudioSection()
 	m_cbNormalize = new QCheckBox(L("Even out loudness of sounds"));
 	m_cbNormalize->setToolTip(
 		L("Every sound is measured once in the background and played at a similar loudness.\n"
-		"The volume of each button still works on top of that.")
+		"For the others this only matters if \"Steady volume for listeners\" is off.")
 	);
 	m_cbFadeOut = new QCheckBox(L("Fade out when stopping"));
 	m_cbFadeOut->setToolTip(L("Stop fades the sound out instead of cutting it. Press stop twice to cut right away."));

@@ -80,7 +80,7 @@ add your own or play them straight from YouTube.
 </p>
 
 ### 🔊 Volume that fits
-- **Steady:** sounds no longer get louder and louder for your listeners
+- **One constant level:** all sounds and Spotify come out equally loud and don't get louder by themselves
 - **Quieter while I talk:** sounds make room for your voice
 - **Even loudness:** quiet and loud files play at a similar level
 - **Fade out** when stopping instead of cutting off
@@ -139,9 +139,9 @@ In the **Audio** section of the soundboard window:
 
 - **Steady volume for listeners** (on by default): since TeamSpeak 3.5.1 the listeners' TeamSpeak evens out every voice
   automatically. A quiet sound gets louder and louder there, and your next words come through far too loud. That is why
-  Retro Soundboard sends sounds at about the level of your voice.
+  Retro Soundboard sends everything at one constant level that is matched to your voice once.
 - **Quieter while I talk**: sounds get quieter while you speak and come back smoothly
-- **Even out loudness of sounds**: quiet and loud files play at a similar level
+- **Even out loudness of sounds**: quiet and loud files play at a similar level for you, too
 - **Fade out when stopping**: press stop twice to cut right away
 
 The **level meter** is grey while TeamSpeak sends nothing.

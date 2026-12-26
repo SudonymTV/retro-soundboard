@@ -230,6 +230,12 @@ class ConfigModel
 	void setSpotifyVolume(int percent);
 	void setDuckingEnabled(bool enabled);
 	void setDuckingPercent(int percent);
+	/** Level the sounds are sent at in dB, matched to the voice. 0 = not known yet */
+	double getVoiceLevel() const
+	{
+		return m_voiceLevel;
+	}
+	void setVoiceLevel(double db);
 	void setNormalizeLoudness(bool enabled);
 	void setFadeOutMs(int ms);
 
@@ -296,7 +302,8 @@ class ConfigModel
 	QByteArray m_ytRecent;
 
 	bool m_duckingEnabled = true;
-	int m_duckingPercent = 35;
+	int m_duckingPercent = 18;
+	double m_voiceLevel = 0.0;
 	bool m_normalizeLoudness = true;
 	int m_fadeOutMs = 350;
 	bool m_steadyLevel = true;

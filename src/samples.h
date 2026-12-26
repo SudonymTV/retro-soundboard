@@ -16,6 +16,7 @@
 #include "SampleBuffer.h"
 #include "SampleProducerThread.h"
 #include "SoundInfo.h"
+#include "SteadyLevel.h"
 #include "peakmeter.h"
 
 #include <mutex>
@@ -100,6 +101,9 @@ class Sampler : public QObject
 		return m_duckGain;
 	}
 
+	/** Remembered level from the last time (see onVoiceLevelChanged) */
+	void setVoiceLevel(float db);
+
 	/** Send the sound at a steady level matched to the user's voice (TeamSpeak 3.5+ evens out every
 	 *  incoming voice on the listener side, so a quiet sound slowly gets louder there) */
 	void setSteadyLevel(bool enabled)
@@ -143,6 +147,8 @@ class Sampler : public QObject
 	void onUnpausePlaying();
 	void queueChanged();
 	void loopChanged(bool loop);
+	/** The level everything is sent at was adjusted to the user's voice */
+	void voiceLevelChanged(double db);
 
   private:
 	struct Envelope
@@ -192,7 +198,8 @@ class Sampler : public QObject
 		int channels, bool eraseConsumed, int ciLeft, int ciRight, bool overLeft, bool overRight
 	);
 	void detectVoice(const short* samples, int count, int channels);
-	void updateLevel(int count);
+	void updateLevel(int count, bool mono);
+	void lockLevel();
 	int findChannelId(unsigned int channel, const unsigned int* channelSpeakerArray, int count);
 	inline short scale(int val) const
 	{
@@ -242,15 +249,19 @@ class Sampler : public QObject
 
 	// steady level for listeners
 	std::atomic<bool> m_levelEnabled{true};
-	float m_speechDb = -24.0f; // typical level of the user's voice (dBFS RMS)
+	SteadyLevel m_steady{-20.0f, 24.0f, -65.0f};
+	int m_measuredAhead = 0; // frames in the capture buffer that are measured already
 	float m_levelDb = 0.0f; // correction applied to the sound sent to the channel
 	float m_levelDbLast = 0.0f;
-	double m_musicMs = -1.0; // smoothed mean square of the sent sound, -1 = new sound
-	double m_musicSum = 0.0; // energy and length of the sound so far, without silence
-	double m_musicSumSamples = 0.0;
-	float m_targetSpeechDb = -24.0f; // voice level when the sound started, stays fixed while it plays
+	LoudnessFilter m_micFilter;
+	float m_speechDb = -24.0f; // loudness of the user's voice, average over a long time
+	double m_speechSeconds = 0.0; // how much of it was heard
+	// Everything is sent at this level. It only changes between sounds and only if the voice is clearly different.
+	std::atomic<float> m_sendDb{-24.0f};
+	bool m_sendDbKnown = false;
+	std::atomic<bool> m_sendDbChanged{false};
+	bool m_liveWasActive = false;
 	int m_levelLogTicks = 0;
-	int m_levelWarmup = 0; // samples since the sound started (adapt faster at first)
 	double m_remoteSliderOffsetDb = 0.0; // slider position when steady level is on
 
 	LiveMixer m_live;

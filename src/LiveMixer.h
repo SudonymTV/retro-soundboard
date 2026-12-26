@@ -7,6 +7,7 @@
 #include <mutex>
 #include <vector>
 
+#include "SteadyLevel.h"
 #include "peakmeter.h"
 
 class LiveMixer
@@ -30,9 +31,9 @@ class LiveMixer
 	 *  Call before anything is mixed in. micDb: level of this block, muted: never let it through */
 	void gateMic(short* samples, int count, int channels, float micDb, float noiseFloorDb, float speechDb, bool muted);
 
-	/** Mixes the music in, at about the level of the voice. Returns true if samples were changed.
+	/** Mixes the music in at the constant level targetDb. Returns true if samples were changed.
 	 *  duck: gain at the start and end of the block */
-	bool mix(short* samples, int count, int channels, float speechDb, float duckFrom, float duckTo);
+	bool mix(short* samples, int count, int channels, float targetDb, float duckFrom, float duckTo);
 
 	/** How loud the others hear the music: 100 = about like the voice, 0 = not at all. Works at once, the automatic
 	 *  level control doesn't even it out. */
@@ -45,8 +46,6 @@ class LiveMixer
 	}
 
   private:
-	void updateLevel(double meanSquare, int count);
-
 	std::mutex m_mutex;
 	std::vector<float> m_ring; // stereo frames
 	int m_read = 0;
@@ -64,9 +63,10 @@ class LiveMixer
 	int m_gateHold = 0;
 
 	std::atomic<float> m_levelDb{0.0f};
-	float m_speechDb = -24.0f; // voice level when the stream started
-	double m_shortMs = -1.0;
-	double m_longMs = 0.0;
-	double m_heardSamples = 0.0;
+	std::atomic<float> m_targetDb{-24.0f}; // level to send at
+	std::atomic<bool> m_mono{true}; // how TeamSpeak wants it
+	float m_levelDbLast = 0.0f;
+	// Spotify's volume slider and multi channel devices can make the recording very quiet, hence the large range
+	SteadyLevel m_steady{-20.0f, 65.0f, -95.0f};
 	PeakMeter m_peak;
 };

@@ -273,6 +273,12 @@ void sb_init()
 			/* This if first QObject instantiated, it will load the resources */
 			sampler = new Sampler();
 			sampler->init();
+			if (configModel->getVoiceLevel() < 0.0)
+				sampler->setVoiceLevel(float(configModel->getVoiceLevel()));
+			QObject::connect(sampler, &Sampler::voiceLevelChanged, sampler, [](double db) {
+				logInfo("Level: everything is sent at %.1f dB from now on", db);
+				configModel->setVoiceLevel(db);
+			});
 
 			tsMgr = new TalkStateManager();
 			QObject::connect(
